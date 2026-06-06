@@ -1,0 +1,6 @@
+signing.key
+homeserver.pid
+*.log
+*.log.config
+!log.config
+media_store/

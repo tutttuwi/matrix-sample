@@ -1,0 +1,176 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  ClientEvent,
+  type MatrixClient,
+  SyncState,
+} from "matrix-js-sdk";
+import { getSsoLoginUrl, exchangeLoginToken } from "@/lib/matrix/auth";
+import {
+  createMatrixClient,
+  sessionFromLogin,
+  startMatrixClient,
+  stopMatrixClient,
+} from "@/lib/matrix/client";
+import {
+  clearSession,
+  loadSession,
+  saveSession,
+  type MatrixSession,
+} from "@/lib/matrix/session";
+
+type MatrixContextValue = {
+  client: MatrixClient | null;
+  session: MatrixSession | null;
+  isAuthenticated: boolean;
+  isReady: boolean;
+  isSyncing: boolean;
+  userId: string | null;
+  displayName: string | null;
+  login: () => Promise<void>;
+  completeLogin: (loginToken: string) => Promise<void>;
+  logout: () => void;
+};
+
+const MatrixContext = createContext<MatrixContextValue | null>(null);
+
+export function MatrixProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<MatrixSession | null>(null);
+  const [client, setClient] = useState<MatrixClient | null>(null);
+  const [isReady, setIsReady] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const clientRef = useRef<MatrixClient | null>(null);
+
+  const teardownClient = useCallback(() => {
+    if (clientRef.current) {
+      stopMatrixClient(clientRef.current);
+      clientRef.current = null;
+    }
+    setClient(null);
+    setIsSyncing(false);
+    setDisplayName(null);
+  }, []);
+
+  const bootstrapClient = useCallback(
+    async (nextSession: MatrixSession) => {
+      teardownClient();
+
+      const nextClient = createMatrixClient(nextSession);
+      clientRef.current = nextClient;
+      setClient(nextClient);
+      setSession(nextSession);
+      setIsSyncing(true);
+
+      const onSync = (state: SyncState) => {
+        if (state === SyncState.Prepared || state === SyncState.Syncing) {
+          setIsSyncing(false);
+          setIsReady(true);
+        }
+      };
+
+      nextClient.on(ClientEvent.Sync, onSync);
+
+      startMatrixClient(nextClient);
+
+      try {
+        const profile = await nextClient.getProfileInfo(nextSession.userId);
+        setDisplayName(profile.displayname ?? nextSession.userId);
+      } catch {
+        setDisplayName(nextSession.userId);
+      }
+    },
+    [teardownClient],
+  );
+
+  useEffect(() => {
+    const stored = loadSession();
+    let cancelled = false;
+
+    const timer = window.setTimeout(() => {
+      if (cancelled) {
+        return;
+      }
+      if (stored) {
+        void bootstrapClient(stored);
+      } else {
+        setIsReady(true);
+      }
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      teardownClient();
+    };
+  }, [bootstrapClient, teardownClient]);
+
+  const login = useCallback(async () => {
+    const url = await getSsoLoginUrl();
+    window.location.href = url;
+  }, []);
+
+  const completeLogin = useCallback(
+    async (loginToken: string) => {
+      const response = await exchangeLoginToken(loginToken);
+      const nextSession = sessionFromLogin(response);
+      saveSession(nextSession);
+      await bootstrapClient(nextSession);
+    },
+    [bootstrapClient],
+  );
+
+  const logout = useCallback(() => {
+    clearSession();
+    setSession(null);
+    setIsReady(true);
+    teardownClient();
+  }, [teardownClient]);
+
+  const value = useMemo<MatrixContextValue>(
+    () => ({
+      client,
+      session,
+      isAuthenticated: Boolean(session && client),
+      isReady,
+      isSyncing,
+      userId: session?.userId ?? null,
+      displayName,
+      login,
+      completeLogin,
+      logout,
+    }),
+    [
+      client,
+      session,
+      isReady,
+      isSyncing,
+      displayName,
+      login,
+      completeLogin,
+      logout,
+    ],
+  );
+
+  return (
+    <MatrixContext.Provider value={value}>{children}</MatrixContext.Provider>
+  );
+}
+
+export function useMatrix(): MatrixContextValue {
+  const context = useContext(MatrixContext);
+  if (!context) {
+    throw new Error("useMatrix must be used within MatrixProvider");
+  }
+  return context;
+}

@@ -1,0 +1,68 @@
+server_name: "localhost"
+pid_file: /data/homeserver.pid
+
+listeners:
+  - port: 8008
+    tls: false
+    type: http
+    x_forwarded: true
+    bind_addresses: ["::", "0.0.0.0"]
+    resources:
+      - names: [client]
+        compress: false
+
+database:
+  name: psycopg2
+  allow_unsafe_locale: true
+  args:
+    user: synapse
+    password: synapse
+    database: synapse
+    host: postgres
+    port: 5432
+    cp_min: 5
+    cp_max: 10
+
+log_config: "/data/log.config"
+media_store_path: /data/media_store
+signing_key_path: "/data/signing.key"
+
+trusted_key_servers:
+  - server_name: "matrix.org"
+
+public_baseurl: "http://localhost:8008/"
+web_client_location: "http://localhost:3000"
+
+enable_registration: false
+enable_registration_without_verification: false
+
+# Disable federation for local sample
+send_federation: false
+federation_domain_whitelist: []
+
+redis:
+  enabled: true
+  host: redis
+  port: 6379
+
+oidc_providers:
+  - idp_id: keycloak
+    idp_name: "Keycloak"
+    # issuer はコンテナ間通信向け。ブラウザ向け URL は Keycloak の KC_HOSTNAME により
+    # discovery 応答が localhost になるため、サーバー間エンドポイントを明示的に上書きする。
+    issuer: "http://keycloak:8080/realms/matrix-sample"
+    authorization_endpoint: "http://localhost:8080/realms/matrix-sample/protocol/openid-connect/auth"
+    token_endpoint: "http://keycloak:8080/realms/matrix-sample/protocol/openid-connect/token"
+    userinfo_endpoint: "http://keycloak:8080/realms/matrix-sample/protocol/openid-connect/userinfo"
+    jwks_uri: "http://keycloak:8080/realms/matrix-sample/protocol/openid-connect/certs"
+    client_id: synapse
+    client_secret: "synapse-secret-change-me"
+    skip_verification: true
+    scopes: ["openid", "profile"]
+    user_mapping_provider:
+      config:
+        localpart_template: "{{ user.preferred_username }}"
+        display_name_template: "{{ user.name }}"
+
+suppress_key_server_warning: true
+report_stats: false

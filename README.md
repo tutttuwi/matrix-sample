@@ -1,36 +1,143 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Matrix Chat Sample
 
-## Getting Started
+Next.js + matrix-js-sdk + Synapse + Keycloak + PostgreSQL + Redis の構成を試すためのサンプルチャットアプリです。
 
-First, run the development server:
+## アーキテクチャ
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Browser (Next.js :3000)
+    │
+    ├─ matrix-js-sdk ──► Synapse (:8008)
+    │                         │
+    │                         ├─ OIDC SSO ──► Keycloak (:8080)
+    │                         ├─ PostgreSQL (:5432, internal)
+    │                         └─ Redis (:6379, internal)
+    │
+    └─ SSO redirect (m.login.sso → m.login.token)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+認証は Next.js が Keycloak に直接ログインするのではなく、Synapse の SSO フロー経由で行います。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Next.js が Synapse の SSO URL へリダイレクト
+2. Synapse が Keycloak で OIDC 認証
+3. `/callback?loginToken=...` に戻り、matrix-js-sdk で access token を取得
+4. 同期後にルーム一覧・メッセージ送受信が可能
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 前提条件
 
-## Learn More
+- Docker Desktop（または Docker Engine + Compose）
+- Node.js 20 以上
+- npm
 
-To learn more about Next.js, take a look at the following resources:
+## 初回セットアップ
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+# 環境変数ファイルを用意
+cp docker/.env.example docker/.env
+cp .env.local.example .env.local
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Docker インフラ起動（初回はイメージ取得に時間がかかります）
+npm run docker:init
 
-## Deploy on Vercel
+# Next.js 開発サーバー起動
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+ブラウザで [http://localhost:3000](http://localhost:3000) を開きます。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## テストユーザー
+
+Keycloak realm `matrix-sample` に以下のユーザーが登録されています（パスワードはユーザー名と同じ）。
+
+| ユーザー | パスワード |
+| -------- | ---------- |
+| alice    | alice      |
+| bob      | bob        |
+
+2 つのブラウザ（または通常 + シークレット）でそれぞれログインし、ルーム作成・参加・メッセージ送受信を確認できます。
+
+## 主な npm スクリプト
+
+| コマンド | 説明 |
+| -------- | ---- |
+| `npm run dev` | Next.js 開発サーバー起動 |
+| `npm run docker:up` | Docker サービス起動 |
+| `npm run docker:down` | Docker サービス停止 |
+| `npm run docker:logs` | Docker ログ表示 |
+| `npm run docker:init` | 初回セットアップ（signing key 生成含む） |
+
+## 動作確認チェックリスト
+
+- [ ] `curl http://localhost:8008/_matrix/client/versions` が成功する
+- [ ] Keycloak 管理画面 `http://localhost:8080` にアクセスできる（admin / admin）
+- [ ] Next.js で「Keycloak でログイン」→ SSO 完了後 `/chat` に遷移する
+- [ ] ルームを作成できる
+- [ ] Room ID で別ユーザーがルームに参加できる
+- [ ] メッセージの送受信がリアルタイムで反映される
+
+## ディレクトリ構成
+
+```
+docker/
+  docker-compose.yml      # PostgreSQL, Redis, Keycloak, Synapse
+  keycloak/               # realm インポート JSON
+  postgres/init/          # DB 初期化 SQL
+  synapse/                # homeserver.yaml, log.config
+  scripts/init-synapse.sh # 初回起動スクリプト
+app/
+  page.tsx                # ログイン画面
+  callback/page.tsx       # SSO コールバック
+  chat/page.tsx           # チャット画面
+components/
+  auth/                   # ログイン・ユーザーメニュー
+  chat/                   # ルーム一覧・メッセージ UI
+lib/matrix/               # matrix-js-sdk ラッパー
+contexts/MatrixProvider.tsx
+```
+
+## トラブルシューティング
+
+### OIDC ログインがループする / 失敗する
+
+- `docker/synapse/homeserver.yaml` の `public_baseurl` が `http://localhost:8008/` になっているか確認
+- Keycloak client `synapse` の Redirect URI が `http://localhost:8008/_synapse/client/oidc/callback` と一致しているか確認
+- `docker/.env` の `SYNAPSE_OIDC_CLIENT_SECRET` と realm JSON の client secret が一致しているか確認
+
+### `/_synapse/client/oidc/callback` で Internal server error
+
+Keycloak の `KC_HOSTNAME=localhost` により、OIDC discovery の `token_endpoint` が `http://localhost:8080/...` になります。Synapse コンテナ内の `localhost` は Keycloak ではないため、認可コード交換時に接続拒否で 500 になります。
+
+`homeserver.yaml` で `token_endpoint` / `userinfo_endpoint` / `jwks_uri` を `http://keycloak:8080/...` に上書きし、`authorization_endpoint` のみ `http://localhost:8080/...` のままにしてください（ブラウザ向けリダイレクト用）。HTTP エンドポイントを使うため `skip_verification: true` も必要です。
+
+### Synapse が起動しない
+
+```bash
+npm run docker:logs
+```
+
+`signing.key` が無い場合は `npm run docker:init` を再実行してください。
+
+### CORS エラー
+
+`homeserver.yaml` の `web_client_location` が `http://localhost:3000` になっているか確認してください。
+
+### Synapse が DB collation エラーで起動しない
+
+初回の PostgreSQL ボリュームでは `en_US.utf8` になる場合があります。`homeserver.yaml` の `database.allow_unsafe_locale: true` で回避しています。クリーンな状態から作り直す場合は `POSTGRES_INITDB_ARGS` 付きでボリュームを再作成してください。
+
+### PostgreSQL を初期化し直したい
+
+```bash
+npm run docker:down
+docker volume rm docker_postgres_data
+npm run docker:init
+```
+
+## 本番利用について
+
+このリポジトリはローカル開発向けサンプルです。本番環境では以下が必要です。
+
+- HTTPS（リバースプロキシ）
+- 強固なパスワード・シークレット管理
+- Federation 設定の見直し
+- Keycloak / Synapse のハードニング
