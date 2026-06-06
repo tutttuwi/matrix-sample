@@ -2,6 +2,8 @@
 
 Next.js + matrix-js-sdk + Synapse + Keycloak + PostgreSQL + Redis の構成を試すためのサンプルチャットアプリです。
 
+詳細な設計書は [docs/design.md](docs/design.md) を参照してください。
+
 ## アーキテクチャ
 
 ```
