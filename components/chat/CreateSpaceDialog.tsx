@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import type { MatrixClient } from "matrix-js-sdk";
-import { createSpace } from "@/lib/matrix/rooms";
+import { createSpace, parseInviteList } from "@/lib/matrix/rooms";
 
 type CreateSpaceDialogProps = {
   client: MatrixClient;
@@ -18,6 +18,7 @@ export function CreateSpaceDialog({
   onCreated,
 }: CreateSpaceDialogProps) {
   const [name, setName] = useState("");
+  const [inviteInput, setInviteInput] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,8 +36,11 @@ export function CreateSpaceDialog({
     setError(null);
 
     try {
-      const spaceId = await createSpace(client, name);
+      const spaceId = await createSpace(client, name, {
+        invite: parseInviteList(inviteInput),
+      });
       setName("");
+      setInviteInput("");
       onCreated(spaceId);
       onClose();
     } catch (err) {
@@ -56,7 +60,7 @@ export function CreateSpaceDialog({
       <div className="w-full max-w-md rounded-xl bg-ui-surface p-6 shadow-lg">
         <h2 className="text-lg font-semibold text-ui-text">スペースを作成</h2>
         <p className="mt-1 text-xs text-ui-text-secondary">
-          スペース内にルームを作成し、ユーザーを招待できます
+          スペースを作成し、メンバーを招待できます
         </p>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <input
@@ -66,6 +70,18 @@ export function CreateSpaceDialog({
             placeholder="スペース名"
             className="w-full rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary"
           />
+          <div>
+            <input
+              type="text"
+              value={inviteInput}
+              onChange={(event) => setInviteInput(event.target.value)}
+              placeholder="招待するユーザーID（カンマ区切り・任意）"
+              className="w-full rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary"
+            />
+            <p className="mt-1 text-xs text-ui-text-secondary">
+              例: @bob:localhost, @carol:localhost
+            </p>
+          </div>
           {error ? <p className="text-xs text-red-600">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <button

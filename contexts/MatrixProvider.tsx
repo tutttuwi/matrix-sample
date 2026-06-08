@@ -22,6 +22,7 @@ import {
   startMatrixClient,
   stopMatrixClient,
 } from "@/lib/matrix/client";
+import { setupDmAutoJoin } from "@/lib/matrix/rooms";
 import {
   clearSession,
   loadSession,
@@ -51,8 +52,11 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const clientRef = useRef<MatrixClient | null>(null);
+  const dmAutoJoinCleanupRef = useRef<(() => void) | null>(null);
 
   const teardownClient = useCallback(() => {
+    dmAutoJoinCleanupRef.current?.();
+    dmAutoJoinCleanupRef.current = null;
     if (clientRef.current) {
       stopMatrixClient(clientRef.current);
       clientRef.current = null;
@@ -82,6 +86,7 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
       nextClient.on(ClientEvent.Sync, onSync);
 
       startMatrixClient(nextClient);
+      dmAutoJoinCleanupRef.current = setupDmAutoJoin(nextClient);
 
       try {
         const profile = await nextClient.getProfileInfo(nextSession.userId);

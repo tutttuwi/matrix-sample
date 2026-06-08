@@ -46,6 +46,11 @@ function ChatPageContent() {
         room={selectedRoom}
         currentUserId={userId}
         onRoomJoined={handleRoomListChange}
+        onSelectRoom={handleSelectRoom}
+        onRoomDeleted={() => {
+          router.replace("/chat");
+          handleRoomListChange();
+        }}
       />
     </div>
   );

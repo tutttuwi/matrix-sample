@@ -33,8 +33,19 @@ trusted_key_servers:
 public_baseurl: "http://localhost:8008/"
 web_client_location: "http://localhost:3000"
 
+# SSO 完了後の「Continue to your account」同意画面をスキップする。
+# redirectUrl は prefix 一致のため末尾スラッシュ必須（NEXT_PUBLIC_APP_URL と揃える）。
+sso:
+  client_whitelist:
+    - "http://localhost:3000/"
+
 enable_registration: false
 enable_registration_without_verification: false
+
+# ローカルサンプルでは alice / bob など全ユーザーを DM 検索できるようにする。
+# デフォルト (false) では公開ルームまたは共通ルームのメンバーのみ検索可能。
+user_directory:
+  search_all_users: true
 
 # Disable federation for local sample
 send_federation: false

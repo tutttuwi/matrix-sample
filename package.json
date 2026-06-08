@@ -7,9 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "docker:up": "docker compose -f docker/docker-compose.yml --env-file docker/.env up -d",
-    "docker:down": "docker compose -f docker/docker-compose.yml --env-file docker/.env down",
-    "docker:logs": "docker compose -f docker/docker-compose.yml --env-file docker/.env logs -f",
+    "docker:up": "docker compose -p matrix-sample -f docker/docker-compose.yml --env-file docker/.env up -d",
+    "docker:down": "docker compose -p matrix-sample -f docker/docker-compose.yml --env-file docker/.env down",
+    "docker:logs": "docker compose -p matrix-sample -f docker/docker-compose.yml --env-file docker/.env logs -f",
     "docker:init": "./docker/scripts/init-synapse.sh"
   },
   "dependencies": {

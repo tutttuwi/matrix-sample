@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import type { MatrixClient } from "matrix-js-sdk";
-import { createRoomInSpace } from "@/lib/matrix/rooms";
+import { createRoomInSpace, parseInviteList } from "@/lib/matrix/rooms";
 
 type CreateSpaceRoomDialogProps = {
   client: MatrixClient;
@@ -12,13 +12,6 @@ type CreateSpaceRoomDialogProps = {
   onClose: () => void;
   onCreated: (roomId: string) => void;
 };
-
-function parseInviteList(value: string): string[] {
-  return value
-    .split(/[\s,]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
 
 export function CreateSpaceRoomDialog({
   client,
@@ -91,7 +84,7 @@ export function CreateSpaceRoomDialog({
               className="w-full rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary"
             />
             <p className="mt-1 text-xs text-ui-text-secondary">
-              例: @bob:localhost, @carol:localhost
+              招待したユーザーはスペースとルームの両方に招待されます
             </p>
           </div>
           {error ? <p className="text-xs text-red-600">{error}</p> : null}

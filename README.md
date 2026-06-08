@@ -99,6 +99,10 @@ contexts/MatrixProvider.tsx
 
 ## トラブルシューティング
 
+### SSO 後に Matrix の「Continue to your account」画面が出る
+
+`homeserver.yaml` の `sso.client_whitelist` に Next.js の URL（`http://localhost:3000/`）が含まれているか確認してください。含まれている場合、Keycloak 認証後は同意画面を経由せず `/callback` へ自動リダイレクトされます。アプリ URL を変更した場合は whitelist も合わせて更新してください。
+
 ### OIDC ログインがループする / 失敗する
 
 - `docker/synapse/homeserver.yaml` の `public_baseurl` が `http://localhost:8008/` になっているか確認
@@ -130,9 +134,15 @@ npm run docker:logs
 ### PostgreSQL を初期化し直したい
 
 ```bash
-npm run docker:down
-docker volume rm docker_postgres_data
-npm run docker:init
+make reset-data
+```
+
+ルーム・メッセージ・メンバーシップなど Synapse のデータが消えます。実行後はブラウザでログアウトしてから再ログインしてください。
+
+ログのみ削除する場合:
+
+```bash
+make reset-logs
 ```
 
 ## 本番利用について

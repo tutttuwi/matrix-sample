@@ -2,19 +2,33 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  EventType,
   type MatrixEvent,
   RoomEvent,
   RoomStateEvent,
+  ThreadEvent,
   type Room,
 } from "matrix-js-sdk";
 import { useMatrix } from "@/contexts/MatrixProvider";
 import { getSenderDisplayInfo } from "@/lib/matrix/member";
+import {
+  collectMainTimelineMessages,
+  getMessageBody,
+  getQuotedReply,
+  getThreadReplyCount,
+} from "@/lib/matrix/messages";
 import { MessageAvatar } from "./MessageAvatar";
+import { QuotedMessageBlock } from "./QuotedMessageBlock";
+import { messageElementId, useMessageScroll } from "./useMessageScroll";
 
 type MessageListProps = {
   room: Room | null;
   currentUserId: string | null;
+  onReply?: (event: MatrixEvent) => void;
+  onOpenThread?: (rootEventId: string) => void;
+  onOpenDm?: (userId: string) => void;
+  onNavigateToMessage?: (eventId: string) => void;
+  scrollToEventId?: string | null;
+  highlightEventId?: string | null;
 };
 
 function formatTime(timestamp: number): string {
@@ -24,32 +38,23 @@ function formatTime(timestamp: number): string {
   });
 }
 
-function getMessageBody(event: MatrixEvent): string | null {
-  if (event.getType() !== EventType.RoomMessage) {
-    return null;
-  }
-  const content = event.getContent();
-  if (content.msgtype !== "m.text" || typeof content.body !== "string") {
-    return null;
-  }
-  return content.body;
-}
-
-function collectMessages(room: Room): MatrixEvent[] {
-  return room
-    .getLiveTimeline()
-    .getEvents()
-    .filter((event) => getMessageBody(event) !== null);
-}
-
 function eventKey(event: MatrixEvent): string {
   return event.getId() ?? event.getTxnId() ?? `${event.getSender()}-${event.getTs()}`;
 }
 
-export function MessageList({ room, currentUserId }: MessageListProps) {
+export function MessageList({
+  room,
+  currentUserId,
+  onReply,
+  onOpenThread,
+  onOpenDm,
+  onNavigateToMessage,
+  scrollToEventId,
+  highlightEventId,
+}: MessageListProps) {
   const { displayName } = useMatrix();
   const [events, setEvents] = useState<MatrixEvent[]>(() =>
-    room ? collectMessages(room) : [],
+    room ? collectMainTimelineMessages(room) : [],
   );
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -58,7 +63,7 @@ export function MessageList({ room, currentUserId }: MessageListProps) {
       setEvents([]);
       return;
     }
-    setEvents(collectMessages(room));
+    setEvents(collectMainTimelineMessages(room));
   }, [room]);
 
   useEffect(() => {
@@ -83,26 +88,35 @@ export function MessageList({ room, currentUserId }: MessageListProps) {
       refreshMessages();
     };
 
-    const onMemberUpdate = () => {
+    const onThreadUpdate = () => {
       refreshMessages();
     };
 
     room.on(RoomEvent.Timeline, onTimeline);
     room.on(RoomEvent.LocalEchoUpdated, refreshMessages);
     room.on(RoomEvent.Redaction, refreshMessages);
-    room.on(RoomStateEvent.Members, onMemberUpdate);
+    room.on(RoomStateEvent.Members, refreshMessages);
+    room.on(ThreadEvent.NewReply, onThreadUpdate);
+    room.on(ThreadEvent.Update, onThreadUpdate);
 
     return () => {
       room.removeListener(RoomEvent.Timeline, onTimeline);
       room.removeListener(RoomEvent.LocalEchoUpdated, refreshMessages);
       room.removeListener(RoomEvent.Redaction, refreshMessages);
-      room.removeListener(RoomStateEvent.Members, onMemberUpdate);
+      room.removeListener(RoomStateEvent.Members, refreshMessages);
+      room.removeListener(ThreadEvent.NewReply, onThreadUpdate);
+      room.removeListener(ThreadEvent.Update, onThreadUpdate);
     };
   }, [room, refreshMessages]);
 
+  useMessageScroll(scrollToEventId, Boolean(scrollToEventId));
+
   useEffect(() => {
+    if (scrollToEventId) {
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [events]);
+  }, [events, scrollToEventId]);
 
   if (!room) {
     return (
@@ -139,15 +153,29 @@ export function MessageList({ room, currentUserId }: MessageListProps) {
         const senderInfo = getSenderDisplayInfo(room, sender, {
           fallbackDisplayName: displayName,
         });
+        const quote = getQuotedReply(room, event);
+        const threadCount = getThreadReplyCount(room, event);
+        const eventId = event.getId();
+
+        const isHighlighted = highlightEventId === eventId;
 
         return (
           <div
             key={eventKey(event)}
-            className={`flex gap-2 ${isSelf ? "flex-row-reverse" : "flex-row"}`}
+            id={eventId ? messageElementId(eventId) : undefined}
+            className={`group flex gap-2 scroll-mt-4 transition-shadow ${
+              isSelf ? "flex-row-reverse" : "flex-row"
+            } ${isHighlighted ? "rounded-lg ring-2 ring-ui-primary" : ""}`}
           >
             <MessageAvatar
               name={senderInfo.name}
               avatarUrl={senderInfo.avatarUrl}
+              onClick={
+                !isSelf && sender !== "unknown" && onOpenDm
+                  ? () => onOpenDm(sender)
+                  : undefined
+              }
+              disabled={isSelf}
             />
             <div
               className={`flex min-w-0 max-w-[75%] flex-col ${
@@ -179,6 +207,13 @@ export function MessageList({ room, currentUserId }: MessageListProps) {
                     : "var(--chat-message-other-bg)",
                 }}
               >
+                {quote ? (
+                  <QuotedMessageBlock
+                    quote={quote}
+                    isSelf={isSelf}
+                    onNavigate={onNavigateToMessage}
+                  />
+                ) : null}
                 <p
                   className="whitespace-pre-wrap text-sm leading-relaxed"
                   style={{
@@ -189,6 +224,39 @@ export function MessageList({ room, currentUserId }: MessageListProps) {
                 >
                   {body}
                 </p>
+              </div>
+              {(threadCount ?? 0) > 0 && onOpenThread && eventId ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenThread(eventId)}
+                  className={`mt-1 text-xs font-medium text-ui-primary hover:underline ${
+                    isSelf ? "self-end" : "self-start"
+                  }`}
+                >
+                  {threadCount} 件の返信
+                </button>
+              ) : null}
+              <div
+                className={`mt-1 flex gap-2 ${isSelf ? "flex-row-reverse" : "flex-row"}`}
+              >
+                {onReply ? (
+                  <button
+                    type="button"
+                    onClick={() => onReply(event)}
+                    className="text-[10px] text-ui-text-secondary opacity-0 transition hover:text-ui-text group-hover:opacity-100"
+                  >
+                    返信
+                  </button>
+                ) : null}
+                {onOpenThread && eventId && (threadCount ?? 0) === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenThread(eventId)}
+                    className="text-[10px] text-ui-text-secondary opacity-0 transition hover:text-ui-text group-hover:opacity-100"
+                  >
+                    スレッド
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>

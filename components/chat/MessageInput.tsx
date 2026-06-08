@@ -1,13 +1,31 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import type { Room } from "matrix-js-sdk";
+import type { MatrixEvent, Room } from "matrix-js-sdk";
+import { ComposerPreview } from "./ComposerPreview";
+import {
+  getMessageBody,
+  sendReplyMessage,
+  sendThreadMessage,
+} from "@/lib/matrix/messages";
+import { ensureJoinedDirectRoom } from "@/lib/matrix/rooms";
+
+export type ComposerMode =
+  | { type: "normal" }
+  | { type: "reply"; event: MatrixEvent }
+  | { type: "thread"; rootEventId: string; replyToEvent?: MatrixEvent };
 
 type MessageInputProps = {
   room: Room | null;
+  mode?: ComposerMode;
+  onModeClear?: () => void;
 };
 
-export function MessageInput({ room }: MessageInputProps) {
+export function MessageInput({
+  room,
+  mode = { type: "normal" },
+  onModeClear,
+}: MessageInputProps) {
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +40,22 @@ export function MessageInput({ room }: MessageInputProps) {
     setError(null);
 
     try {
-      await room.client.sendTextMessage(room.roomId, message.trim());
+      await ensureJoinedDirectRoom(room);
+
+      if (mode.type === "reply") {
+        await sendReplyMessage(room, mode.event, message);
+        onModeClear?.();
+      } else if (mode.type === "thread") {
+        await sendThreadMessage(
+          room,
+          mode.rootEventId,
+          message,
+          mode.replyToEvent,
+        );
+        onModeClear?.();
+      } else {
+        await room.client.sendTextMessage(room.roomId, message.trim());
+      }
       setMessage("");
     } catch (err) {
       setError(
@@ -33,29 +66,63 @@ export function MessageInput({ room }: MessageInputProps) {
     }
   };
 
+  const preview =
+    mode.type === "reply"
+      ? {
+          label: "返信先",
+          text: getMessageBody(mode.event) ?? "",
+        }
+      : mode.type === "thread" && mode.replyToEvent
+        ? {
+            label: "スレッド内返信",
+            text: getMessageBody(mode.replyToEvent) ?? "",
+          }
+        : mode.type === "thread"
+          ? {
+              label: "スレッドに返信",
+              text: "",
+            }
+          : null;
+
+  const placeholder =
+    mode.type === "reply"
+      ? "返信を入力..."
+      : mode.type === "thread"
+        ? "スレッドに返信..."
+        : room
+          ? "メッセージを入力..."
+          : "ルームを選択してください";
+
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="border-t border-ui-border bg-ui-surface p-4"
-    >
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          placeholder={room ? "メッセージを入力..." : "ルームを選択してください"}
-          disabled={!room || isSending}
-          className="flex-1 rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary disabled:bg-ui-disabled-bg"
+    <div className="border-t border-ui-border bg-ui-surface">
+      {preview ? (
+        <ComposerPreview
+          label={preview.label}
+          preview={preview.text || "（メッセージ）"}
+          onCancel={() => onModeClear?.()}
         />
-        <button
-          type="submit"
-          disabled={!room || !message.trim() || isSending}
-          className="rounded-lg bg-ui-primary px-4 py-2 text-sm font-medium text-ui-primary-text transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          送信
-        </button>
-      </div>
-      {error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
-    </form>
+      ) : null}
+      <form onSubmit={handleSubmit} className="p-4">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            placeholder={placeholder}
+            disabled={!room || isSending}
+            className="flex-1 rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary disabled:bg-ui-disabled-bg"
+          />
+          <button
+            type="submit"
+            disabled={!room || !message.trim() || isSending}
+            className="rounded-lg bg-ui-primary px-4 py-2 text-sm font-medium text-ui-primary-text transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            送信
+          </button>
+        </div>
+        {error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
+      </form>
+    </div>
   );
 }
+
