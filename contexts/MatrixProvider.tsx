@@ -24,9 +24,13 @@ import {
 } from "@/lib/matrix/client";
 import { initMatrixCrypto } from "@/lib/matrix/crypto";
 import { setupDmAutoJoin } from "@/lib/matrix/rooms";
+import { saveMatrixReturnTo } from "@/lib/matrix/return-to";
 import {
   clearSession,
+  cryptoAccountKey,
   loadSession,
+  needsCryptoStoreReset,
+  saveCryptoAccountKey,
   saveSession,
   type MatrixSession,
 } from "@/lib/matrix/session";
@@ -40,9 +44,9 @@ type MatrixContextValue = {
   isCryptoReady: boolean;
   userId: string | null;
   displayName: string | null;
-  login: () => Promise<void>;
+  login: (returnTo?: string) => Promise<void>;
   completeLogin: (loginToken: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
 const MatrixContext = createContext<MatrixContextValue | null>(null);
@@ -82,7 +86,10 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
       setIsCryptoReady(false);
 
       try {
-        await initMatrixCrypto(nextClient);
+        await initMatrixCrypto(nextClient, {
+          forceReset: needsCryptoStoreReset(nextSession),
+        });
+        saveCryptoAccountKey(cryptoAccountKey(nextSession));
         setIsCryptoReady(true);
       } catch (error) {
         console.error("Failed to initialize Matrix E2E crypto", error);
@@ -133,7 +140,8 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
     };
   }, [bootstrapClient, teardownClient]);
 
-  const login = useCallback(async () => {
+  const login = useCallback(async (returnTo = "/chat") => {
+    saveMatrixReturnTo(returnTo);
     const url = await getSsoLoginUrl();
     window.location.href = url;
   }, []);
@@ -148,12 +156,27 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
     [bootstrapClient],
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const currentClient = clientRef.current;
+    if (currentClient) {
+      stopMatrixClient(currentClient);
+      try {
+        await currentClient.clearStores();
+      } catch (error) {
+        console.warn("Failed to clear Matrix stores on logout", error);
+      }
+      clientRef.current = null;
+      setClient(null);
+      setIsSyncing(false);
+      setIsCryptoReady(false);
+      setDisplayName(null);
+      dmAutoJoinCleanupRef.current?.();
+      dmAutoJoinCleanupRef.current = null;
+    }
     clearSession();
     setSession(null);
     setIsReady(true);
-    teardownClient();
-  }, [teardownClient]);
+  }, []);
 
   const value = useMemo<MatrixContextValue>(
     () => ({

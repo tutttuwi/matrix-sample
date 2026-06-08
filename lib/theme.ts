@@ -1,20 +1,28 @@
 export type Theme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "matrix-sample-theme";
+export const THEME_COOKIE_KEY = THEME_STORAGE_KEY;
+
+export function parseTheme(value: string | null | undefined): Theme | null {
+  if (value === "light" || value === "dark") {
+    return value;
+  }
+  return null;
+}
 
 export function loadStoredTheme(): Theme | null {
   if (typeof window === "undefined") {
     return null;
   }
-  const stored = localStorage.getItem(THEME_STORAGE_KEY);
-  if (stored === "light" || stored === "dark") {
-    return stored;
-  }
-  return null;
+  return parseTheme(localStorage.getItem(THEME_STORAGE_KEY));
 }
 
 export function saveTheme(theme: Theme): void {
+  if (typeof window === "undefined") {
+    return;
+  }
   localStorage.setItem(THEME_STORAGE_KEY, theme);
+  document.cookie = `${THEME_COOKIE_KEY}=${theme}; path=/; max-age=31536000; SameSite=Lax`;
 }
 
 export function getSystemTheme(): Theme {

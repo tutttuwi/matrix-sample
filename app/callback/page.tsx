@@ -2,7 +2,10 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
 import { useMatrix } from "@/contexts/MatrixProvider";
+import { consumeMatrixReturnTo } from "@/lib/matrix/return-to";
 
 function CallbackHandler() {
   const router = useRouter();
@@ -23,7 +26,7 @@ function CallbackHandler() {
     void completeLogin(loginToken)
       .then(() => {
         if (!cancelled) {
-          router.replace("/chat");
+          router.replace(consumeMatrixReturnTo("/chat"));
         }
       })
       .catch((err: unknown) => {
@@ -42,21 +45,17 @@ function CallbackHandler() {
   if (error) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
-        <p className="text-sm text-red-600">{error}</p>
-        <button
-          type="button"
-          onClick={() => router.replace("/")}
-          className="rounded-md border border-ui-border px-4 py-2 text-sm text-ui-text"
-        >
-          トップへ戻る
-        </button>
+        <p className="text-sm text-destructive">{error}</p>
+        <Button variant="outline" onClick={() => router.replace("/dashboard")}>
+          ダッシュボードへ戻る
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center text-sm text-ui-text-secondary">
-      ログインを完了しています...
+    <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+      Matrix ログインを完了しています...
     </div>
   );
 }
@@ -65,7 +64,7 @@ export default function CallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex flex-1 items-center justify-center text-sm text-ui-text-secondary">
+        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
           読み込み中...
         </div>
       }

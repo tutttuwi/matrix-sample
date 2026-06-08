@@ -25,16 +25,22 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function getInitialTheme(): Theme {
-  const resolved = resolveTheme(loadStoredTheme());
-  if (typeof document !== "undefined") {
-    applyTheme(resolved);
-  }
-  return resolved;
+function getInitialTheme(serverTheme: Theme | null): Theme {
+  return resolveTheme(serverTheme ?? loadStoredTheme());
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme);
+type ThemeProviderProps = {
+  children: ReactNode;
+  initialTheme?: Theme | null;
+};
+
+export function ThemeProvider({
+  children,
+  initialTheme = null,
+}: ThemeProviderProps) {
+  const [theme, setThemeState] = useState<Theme>(() =>
+    getInitialTheme(initialTheme),
+  );
 
   useLayoutEffect(() => {
     applyTheme(theme);

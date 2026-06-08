@@ -15,12 +15,34 @@ export const ROOM_ENCRYPTION_STATE = {
   },
 } as const;
 
+function isCryptoAccountMismatchError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("account in the store doesn't match");
+}
+
 /** MatrixClient に Rust ベースの E2E 暗号化を有効化する。startClient の前に呼ぶ。 */
-export async function initMatrixCrypto(client: MatrixClient): Promise<void> {
+export async function initMatrixCrypto(
+  client: MatrixClient,
+  options?: { forceReset?: boolean },
+): Promise<void> {
   if (client.getCrypto()) {
     return;
   }
-  await client.initRustCrypto();
+
+  if (options?.forceReset) {
+    await client.clearStores();
+  }
+
+  try {
+    await client.initRustCrypto();
+  } catch (error) {
+    if (isCryptoAccountMismatchError(error)) {
+      await client.clearStores();
+      await client.initRustCrypto();
+      return;
+    }
+    throw error;
+  }
 }
 
 /** スペースルーム以外の createRoom オプションに暗号化 state を付与する。 */
