@@ -9,9 +9,8 @@ import {
   type Room,
 } from "matrix-js-sdk";
 import { MessageInput, type ComposerMode } from "./MessageInput";
-import { MessageAvatar } from "./MessageAvatar";
-import { QuotedMessageBlock } from "./QuotedMessageBlock";
-import { messageElementId, useMessageScroll } from "./useMessageScroll";
+import { MessageItem } from "./MessageItem";
+import { useMessageScroll } from "./useMessageScroll";
 import { useMatrix } from "@/contexts/MatrixProvider";
 import { getSenderDisplayInfo } from "@/lib/matrix/member";
 import {
@@ -19,6 +18,8 @@ import {
   getMessageBody,
   getQuotedReply,
   isDecryptingMessage,
+  isDisplayableMessage,
+  isRedactedMessage,
 } from "@/lib/matrix/messages";
 
 type ThreadPanelProps = {
@@ -31,13 +32,6 @@ type ThreadPanelProps = {
   scrollToEventId?: string | null;
   highlightEventId?: string | null;
 };
-
-function formatTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString("ja-JP", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 function eventKey(event: MatrixEvent): string {
   return event.getId() ?? event.getTxnId() ?? `${event.getSender()}-${event.getTs()}`;
@@ -134,7 +128,7 @@ export function ThreadPanel({
         ) : (
           events.map((event) => {
             const body = getMessageBody(event);
-            if (!body) {
+            if (!body && !isRedactedMessage(event)) {
               if (isDecryptingMessage(event)) {
                 return (
                   <p
@@ -146,11 +140,12 @@ export function ThreadPanel({
                   </p>
                 );
               }
-              return null;
+              if (!isDisplayableMessage(event)) {
+                return null;
+              }
             }
 
             const sender = event.getSender() ?? "unknown";
-            const isSelf = currentUserId !== null && sender === currentUserId;
             const senderInfo = getSenderDisplayInfo(room, sender, {
               fallbackDisplayName: displayName,
             });
@@ -159,86 +154,27 @@ export function ThreadPanel({
             const isHighlighted = highlightEventId === eventId;
 
             return (
-              <div
+              <MessageItem
                 key={eventKey(event)}
-                id={eventId ? messageElementId(eventId) : undefined}
-                className={`flex scroll-mt-4 gap-2 transition-shadow ${
-                  isSelf ? "flex-row-reverse" : "flex-row"
-                } ${isHighlighted ? "rounded-lg ring-2 ring-ui-primary" : ""}`}
-              >
-                <MessageAvatar
-                  name={senderInfo.name}
-                  avatarUrl={senderInfo.avatarUrl}
-                  onClick={
-                    !isSelf && sender !== "unknown"
-                      ? () => onOpenDm(sender)
-                      : undefined
-                  }
-                  disabled={isSelf}
-                />
-                <div
-                  className={`flex min-w-0 max-w-[85%] flex-col ${
-                    isSelf ? "items-end" : "items-start"
-                  }`}
-                >
-                  <div
-                    className={`mb-1 flex items-center gap-2 ${
-                      isSelf ? "flex-row-reverse" : "flex-row"
-                    }`}
-                  >
-                    <span className="text-xs font-semibold text-ui-text">
-                      {senderInfo.name}
-                    </span>
-                    <span
-                      className="text-[10px]"
-                      style={{ color: "var(--chat-message-meta)" }}
-                    >
-                      {formatTime(event.getTs())}
-                    </span>
-                  </div>
-                  <div
-                    className="rounded-2xl px-4 py-2"
-                    style={{
-                      backgroundColor: isSelf
-                        ? "var(--chat-message-self-bg)"
-                        : "var(--chat-message-other-bg)",
-                    }}
-                  >
-                    {quote ? (
-                      <QuotedMessageBlock
-                        quote={quote}
-                        isSelf={isSelf}
-                        onNavigate={onNavigateToMessage}
-                      />
-                    ) : null}
-                    <p
-                      className="whitespace-pre-wrap text-sm leading-relaxed"
-                      style={{
-                        color: isSelf
-                          ? "var(--chat-message-self-text)"
-                          : "var(--chat-message-other-text)",
-                      }}
-                    >
-                      {body}
-                    </p>
-                  </div>
-                  {!isSelf ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setComposerMode({
-                          type: "thread",
-                          rootEventId,
-                          replyToEvent: event,
-                        })
-                      }
-                      className="mt-1 text-[10px] text-ui-text-secondary hover:text-ui-text"
-                    >
-                      返信
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+                room={room}
+                event={event}
+                currentUserId={currentUserId}
+                senderInfo={senderInfo}
+                body={body}
+                quote={quote}
+                isHighlighted={isHighlighted}
+                maxWidthClass="max-w-[85%]"
+                onReply={(replyEvent) =>
+                  setComposerMode({
+                    type: "thread",
+                    rootEventId,
+                    replyToEvent: replyEvent,
+                  })
+                }
+                onOpenDm={onOpenDm}
+                onNavigateToMessage={onNavigateToMessage}
+                onMessagesChanged={refreshMessages}
+              />
             );
           })
         )}

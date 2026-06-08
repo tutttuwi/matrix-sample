@@ -60,6 +60,20 @@ export function getMessageBody(event: MatrixEvent): string | null {
   return getTextMessageContent(event)?.body ?? null;
 }
 
+export function isRedactedMessage(event: MatrixEvent): boolean {
+  if (!event.isRedacted()) {
+    return false;
+  }
+
+  return (
+    event.getType() === EventType.RoomMessage || event.isEncrypted()
+  );
+}
+
+export function isDisplayableMessage(event: MatrixEvent): boolean {
+  return isTextMessage(event) || isRedactedMessage(event);
+}
+
 export function isThreadReply(event: MatrixEvent): boolean {
   const rootId = event.threadRootId;
   const eventId = event.getId();
@@ -70,7 +84,7 @@ export function collectMainTimelineMessages(room: Room): MatrixEvent[] {
   return room
     .getLiveTimeline()
     .getEvents()
-    .filter((event) => isTextMessage(event) && !isThreadReply(event));
+    .filter((event) => isDisplayableMessage(event) && !isThreadReply(event));
 }
 
 export function collectThreadMessages(
@@ -79,7 +93,7 @@ export function collectThreadMessages(
 ): MatrixEvent[] {
   const thread = room.getThread(rootEventId);
   if (thread) {
-    const events = thread.events.filter((event) => isTextMessage(event));
+    const events = thread.events.filter((event) => isDisplayableMessage(event));
     if (events.length > 0) {
       return events;
     }
@@ -90,7 +104,7 @@ export function collectThreadMessages(
     .getEvents()
     .filter(
       (event) =>
-        isTextMessage(event) &&
+        isDisplayableMessage(event) &&
         (event.getId() === rootEventId || event.threadRootId === rootEventId),
     );
 }

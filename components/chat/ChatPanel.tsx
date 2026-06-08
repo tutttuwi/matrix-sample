@@ -13,6 +13,8 @@ import { InviteUserDialog } from "./InviteUserDialog";
 import { MessageInput, type ComposerMode } from "./MessageInput";
 import { MessageList } from "./MessageList";
 import { ThreadPanel } from "./ThreadPanel";
+import { TypingIndicator } from "./TypingIndicator";
+import { useTypingUsers } from "./useTypingUsers";
 import { findMessageLocation } from "@/lib/matrix/messages";
 import {
   acceptRoomInvite,
@@ -25,6 +27,7 @@ type ChatPanelProps = {
   client: MatrixClient;
   room: Room | null;
   currentUserId: string | null;
+  initialEventId?: string | null;
   onRoomJoined?: () => void;
   onSelectRoom: (roomId: string) => void;
   onRoomDeleted?: () => void;
@@ -34,6 +37,7 @@ export function ChatPanel({
   client,
   room,
   currentUserId,
+  initialEventId,
   onRoomJoined,
   onSelectRoom,
   onRoomDeleted,
@@ -92,6 +96,26 @@ export function ChatPanel({
   }, [room?.roomId]);
 
   useEffect(() => {
+    if (!room || !initialEventId) {
+      return;
+    }
+
+    const location = findMessageLocation(room, initialEventId);
+    if (!location) {
+      return;
+    }
+
+    if (location.type === "thread") {
+      setActiveThreadRootId(location.rootEventId);
+      setScrollTarget({ scope: "thread", eventId: initialEventId });
+    } else {
+      setActiveThreadRootId(null);
+      setScrollTarget({ scope: "main", eventId: initialEventId });
+    }
+    setHighlightEventId(initialEventId);
+  }, [room, initialEventId]);
+
+  useEffect(() => {
     if (!highlightEventId) {
       return;
     }
@@ -114,6 +138,7 @@ export function ChatPanel({
   const isSpace = room?.isSpaceRoom() ?? false;
   const isInvited = membership === KnownMembership.Invite;
   const isJoined = membership === KnownMembership.Join;
+  const typingUsers = useTypingUsers(isJoined ? room : null, currentUserId);
   const roomKindLabel = isSpace ? "スペース" : "ルーム";
   const deletePermission =
     room && currentUserId && isJoined
@@ -294,6 +319,7 @@ export function ChatPanel({
                 }
                 highlightEventId={highlightEventId}
               />
+              <TypingIndicator typingUsers={typingUsers} />
               <MessageInput
                 room={isJoined ? room : null}
                 mode={composerMode}

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { MatrixEvent, Room } from "matrix-js-sdk";
 import { ComposerPreview } from "./ComposerPreview";
 import {
@@ -21,6 +21,9 @@ type MessageInputProps = {
   onModeClear?: () => void;
 };
 
+const TYPING_TIMEOUT_MS = 30_000;
+const TYPING_DEBOUNCE_MS = 800;
+
 export function MessageInput({
   room,
   mode = { type: "normal" },
@@ -29,6 +32,50 @@ export function MessageInput({
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isTypingRef = useRef(false);
+
+  const stopTyping = useCallback(() => {
+    if (!room || !isTypingRef.current) {
+      return;
+    }
+    isTypingRef.current = false;
+    room.client.sendTyping(room.roomId, false, 0).catch(() => {});
+  }, [room]);
+
+  const notifyTyping = (value: string) => {
+    if (!room) {
+      return;
+    }
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+
+    if (!value.trim()) {
+      stopTyping();
+      return;
+    }
+
+    if (!isTypingRef.current) {
+      isTypingRef.current = true;
+      room.client.sendTyping(room.roomId, true, TYPING_TIMEOUT_MS).catch(() => {});
+    }
+
+    typingTimeoutRef.current = setTimeout(() => {
+      stopTyping();
+    }, TYPING_DEBOUNCE_MS);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      stopTyping();
+    };
+  }, [room?.roomId, stopTyping]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,6 +85,7 @@ export function MessageInput({
 
     setIsSending(true);
     setError(null);
+    stopTyping();
 
     try {
       await ensureJoinedDirectRoom(room);
@@ -107,7 +155,12 @@ export function MessageInput({
           <input
             type="text"
             value={message}
-            onChange={(event) => setMessage(event.target.value)}
+            onChange={(event) => {
+              const nextValue = event.target.value;
+              setMessage(nextValue);
+              notifyTyping(nextValue);
+            }}
+            onBlur={stopTyping}
             placeholder={placeholder}
             disabled={!room || isSending}
             className="flex-1 rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary disabled:bg-ui-disabled-bg"
@@ -125,4 +178,3 @@ export function MessageInput({
     </div>
   );
 }
-

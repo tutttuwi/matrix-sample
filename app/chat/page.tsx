@@ -11,6 +11,7 @@ function ChatPageContent() {
   const searchParams = useSearchParams();
   const { client, userId } = useMatrix();
   const selectedRoomId = searchParams.get("room");
+  const initialEventId = searchParams.get("event");
   const [roomListVersion, setRoomListVersion] = useState(0);
 
   const selectedRoom = useMemo(() => {
@@ -45,6 +46,7 @@ function ChatPageContent() {
         client={client}
         room={selectedRoom}
         currentUserId={userId}
+        initialEventId={initialEventId}
         onRoomJoined={handleRoomListChange}
         onSelectRoom={handleSelectRoom}
         onRoomDeleted={() => {

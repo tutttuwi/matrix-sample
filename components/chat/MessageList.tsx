@@ -17,10 +17,11 @@ import {
   getQuotedReply,
   getThreadReplyCount,
   isDecryptingMessage,
+  isDisplayableMessage,
+  isRedactedMessage,
 } from "@/lib/matrix/messages";
-import { MessageAvatar } from "./MessageAvatar";
-import { QuotedMessageBlock } from "./QuotedMessageBlock";
-import { messageElementId, useMessageScroll } from "./useMessageScroll";
+import { MessageItem } from "./MessageItem";
+import { useMessageScroll } from "./useMessageScroll";
 
 type MessageListProps = {
   room: Room | null;
@@ -32,13 +33,6 @@ type MessageListProps = {
   scrollToEventId?: string | null;
   highlightEventId?: string | null;
 };
-
-function formatTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString("ja-JP", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 function eventKey(event: MatrixEvent): string {
   return event.getId() ?? event.getTxnId() ?? `${event.getSender()}-${event.getTs()}`;
@@ -152,7 +146,7 @@ export function MessageList({
     <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
       {events.map((event) => {
         const body = getMessageBody(event);
-        if (!body) {
+        if (!body && !isRedactedMessage(event)) {
           if (isDecryptingMessage(event)) {
             return (
               <div
@@ -164,121 +158,37 @@ export function MessageList({
               </div>
             );
           }
-          return null;
+          if (!isDisplayableMessage(event)) {
+            return null;
+          }
         }
 
         const sender = event.getSender() ?? "unknown";
-        const isSelf = currentUserId !== null && sender === currentUserId;
         const senderInfo = getSenderDisplayInfo(room, sender, {
           fallbackDisplayName: displayName,
         });
         const quote = getQuotedReply(room, event);
         const threadCount = getThreadReplyCount(room, event);
         const eventId = event.getId();
-
         const isHighlighted = highlightEventId === eventId;
 
         return (
-          <div
+          <MessageItem
             key={eventKey(event)}
-            id={eventId ? messageElementId(eventId) : undefined}
-            className={`group flex gap-2 scroll-mt-4 transition-shadow ${
-              isSelf ? "flex-row-reverse" : "flex-row"
-            } ${isHighlighted ? "rounded-lg ring-2 ring-ui-primary" : ""}`}
-          >
-            <MessageAvatar
-              name={senderInfo.name}
-              avatarUrl={senderInfo.avatarUrl}
-              onClick={
-                !isSelf && sender !== "unknown" && onOpenDm
-                  ? () => onOpenDm(sender)
-                  : undefined
-              }
-              disabled={isSelf}
-            />
-            <div
-              className={`flex min-w-0 max-w-[75%] flex-col ${
-                isSelf ? "items-end" : "items-start"
-              }`}
-            >
-              <div
-                className={`mb-1 flex items-center gap-2 ${
-                  isSelf ? "flex-row-reverse" : "flex-row"
-                }`}
-              >
-                <span className="text-xs font-semibold text-ui-text">
-                  {senderInfo.name}
-                </span>
-                <span
-                  className="text-[10px]"
-                  style={{ color: "var(--chat-message-meta)" }}
-                >
-                  {formatTime(event.getTs())}
-                </span>
-              </div>
-              <div
-                className={`rounded-2xl px-4 py-2 ${
-                  isSelf ? "rounded-br-md" : "rounded-bl-md"
-                }`}
-                style={{
-                  backgroundColor: isSelf
-                    ? "var(--chat-message-self-bg)"
-                    : "var(--chat-message-other-bg)",
-                }}
-              >
-                {quote ? (
-                  <QuotedMessageBlock
-                    quote={quote}
-                    isSelf={isSelf}
-                    onNavigate={onNavigateToMessage}
-                  />
-                ) : null}
-                <p
-                  className="whitespace-pre-wrap text-sm leading-relaxed"
-                  style={{
-                    color: isSelf
-                      ? "var(--chat-message-self-text)"
-                      : "var(--chat-message-other-text)",
-                  }}
-                >
-                  {body}
-                </p>
-              </div>
-              {(threadCount ?? 0) > 0 && onOpenThread && eventId ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenThread(eventId)}
-                  className={`mt-1 text-xs font-medium text-ui-primary hover:underline ${
-                    isSelf ? "self-end" : "self-start"
-                  }`}
-                >
-                  {threadCount} 件の返信
-                </button>
-              ) : null}
-              <div
-                className={`mt-1 flex gap-2 ${isSelf ? "flex-row-reverse" : "flex-row"}`}
-              >
-                {onReply ? (
-                  <button
-                    type="button"
-                    onClick={() => onReply(event)}
-                    className="text-[10px] text-ui-text-secondary opacity-0 transition hover:text-ui-text group-hover:opacity-100"
-                  >
-                    返信
-                  </button>
-                ) : null}
-                {onOpenThread && eventId && (threadCount ?? 0) === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenThread(eventId)}
-                    className="text-[10px] text-ui-text-secondary opacity-0 transition hover:text-ui-text group-hover:opacity-100"
-                  >
-                    スレッド
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          </div>
+            room={room}
+            event={event}
+            currentUserId={currentUserId}
+            senderInfo={senderInfo}
+            body={body}
+            quote={quote}
+            threadCount={threadCount}
+            isHighlighted={isHighlighted}
+            onReply={onReply}
+            onOpenThread={onOpenThread}
+            onOpenDm={onOpenDm}
+            onNavigateToMessage={onNavigateToMessage}
+            onMessagesChanged={refreshMessages}
+          />
         );
       })}
       <div ref={bottomRef} />
