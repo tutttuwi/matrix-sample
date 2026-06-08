@@ -76,6 +76,7 @@ Keycloak realm `matrix-sample` に以下のユーザーが登録されていま�
 - [ ] ルームを作成できる
 - [ ] Room ID で別ユーザーがルームに参加できる
 - [ ] メッセージの送受信がリアルタイムで反映される
+- [ ] 新規ルームに「E2E」バッジが表示され、DB の `event_json` に平文 `body` が入らない（`m.room.encrypted` + `ciphertext`）
 
 ## ディレクトリ構成
 
@@ -122,6 +123,17 @@ npm run docker:logs
 ```
 
 `signing.key` が無い場合は `npm run docker:init` を再実行してください。
+
+### E2E 暗号化について
+
+新規作成するルーム（DM・通常ルーム・スペース配下ルーム）は **E2E 暗号化がデフォルトで有効** です。ルームヘッダーに「E2E」バッジが表示されます。
+
+- 実装: `matrix-js-sdk` の `initRustCrypto()` + ルーム作成時の `m.room.encryption`
+- Synapse: `encryption_enabled_by_default_for_room_type: all`
+- **この変更より前に作成したルームは平文のまま**です。暗号化を試す場合は新しいルームを作成してください
+- `homeserver.yaml` を変更した場合は Synapse の再起動が必要です: `npm run docker:down && npm run docker:up`
+
+開発サーバーは WASM 読み込みのため `next dev --webpack` を使用しています。
 
 ### CORS エラー
 

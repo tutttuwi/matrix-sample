@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Preset, type MatrixClient } from "matrix-js-sdk";
+import { withRoomEncryption } from "@/lib/matrix/crypto";
 
 type CreateRoomDialogProps = {
   client: MatrixClient;
@@ -34,10 +35,12 @@ export function CreateRoomDialog({
     setError(null);
 
     try {
-      const { room_id: roomId } = await client.createRoom({
-        name: name.trim(),
-        preset: Preset.PublicChat,
-      });
+      const { room_id: roomId } = await client.createRoom(
+        withRoomEncryption({
+          name: name.trim(),
+          preset: Preset.PublicChat,
+        }),
+      );
       setName("");
       onCreated(roomId);
       onClose();

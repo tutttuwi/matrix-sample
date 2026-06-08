@@ -8,6 +8,7 @@ import {
   type MatrixClient,
   type Room,
 } from "matrix-js-sdk";
+import { withRoomEncryption } from "@/lib/matrix/crypto";
 
 export function getJoinedRooms(client: MatrixClient): Room[] {
   return client
@@ -153,11 +154,13 @@ export async function getOrCreateDirectRoom(
     return existing.roomId;
   }
 
-  const { room_id: roomId } = await client.createRoom({
-    is_direct: true,
-    invite: [userId],
-    preset: Preset.TrustedPrivateChat,
-  });
+  const { room_id: roomId } = await client.createRoom(
+    withRoomEncryption({
+      is_direct: true,
+      invite: [userId],
+      preset: Preset.TrustedPrivateChat,
+    }),
+  );
   await tagDirectRoom(client, userId, roomId);
   return roomId;
 }
@@ -217,18 +220,20 @@ export async function createRoomInSpace(
     await inviteUsersToRoom(client, spaceId, invite);
   }
 
-  const { room_id: roomId } = await client.createRoom({
-    name: options.name.trim(),
-    preset: Preset.PublicChat,
-    invite,
-    initial_state: [
-      {
-        type: EventType.SpaceParent,
-        state_key: spaceId,
-        content: { via: [] },
-      },
-    ],
-  });
+  const { room_id: roomId } = await client.createRoom(
+    withRoomEncryption({
+      name: options.name.trim(),
+      preset: Preset.PublicChat,
+      invite,
+      initial_state: [
+        {
+          type: EventType.SpaceParent,
+          state_key: spaceId,
+          content: { via: [] },
+        },
+      ],
+    }),
+  );
 
   await client.sendStateEvent(
     spaceId,

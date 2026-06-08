@@ -42,6 +42,9 @@ sso:
 enable_registration: false
 enable_registration_without_verification: false
 
+# 新規作成ルームに E2E 暗号化をデフォルトで有効化（クライアント側でも m.room.encryption を送る）
+encryption_enabled_by_default_for_room_type: all
+
 # ローカルサンプルでは alice / bob など全ユーザーを DM 検索できるようにする。
 # デフォルト (false) では公開ルームまたは共通ルームのメンバーのみ検索可能。
 user_directory:

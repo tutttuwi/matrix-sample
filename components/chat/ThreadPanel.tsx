@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  MatrixEventEvent,
   RoomEvent,
   ThreadEvent,
   type MatrixEvent,
@@ -17,6 +18,7 @@ import {
   collectThreadMessages,
   getMessageBody,
   getQuotedReply,
+  isDecryptingMessage,
 } from "@/lib/matrix/messages";
 
 type ThreadPanelProps = {
@@ -71,12 +73,19 @@ export function ThreadPanel({
 
   useEffect(() => {
     const onTimeline = (
-      _event: MatrixEvent,
+      event: MatrixEvent,
       timelineRoom: Room | undefined,
     ) => {
       if (timelineRoom?.roomId !== room.roomId) {
         return;
       }
+
+      if (event.isEncrypted() && !event.getClearContent()) {
+        event.once(MatrixEventEvent.Decrypted, () => {
+          refreshMessages();
+        });
+      }
+
       refreshMessages();
     };
 
@@ -126,6 +135,17 @@ export function ThreadPanel({
           events.map((event) => {
             const body = getMessageBody(event);
             if (!body) {
+              if (isDecryptingMessage(event)) {
+                return (
+                  <p
+                    key={eventKey(event)}
+                    className="text-center text-xs"
+                    style={{ color: "var(--chat-message-meta)" }}
+                  >
+                    メッセージを復号しています…
+                  </p>
+                );
+              }
               return null;
             }
 

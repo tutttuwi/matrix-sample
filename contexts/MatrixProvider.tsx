@@ -22,6 +22,7 @@ import {
   startMatrixClient,
   stopMatrixClient,
 } from "@/lib/matrix/client";
+import { initMatrixCrypto } from "@/lib/matrix/crypto";
 import { setupDmAutoJoin } from "@/lib/matrix/rooms";
 import {
   clearSession,
@@ -36,6 +37,7 @@ type MatrixContextValue = {
   isAuthenticated: boolean;
   isReady: boolean;
   isSyncing: boolean;
+  isCryptoReady: boolean;
   userId: string | null;
   displayName: string | null;
   login: () => Promise<void>;
@@ -50,6 +52,7 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
   const [client, setClient] = useState<MatrixClient | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isCryptoReady, setIsCryptoReady] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const clientRef = useRef<MatrixClient | null>(null);
   const dmAutoJoinCleanupRef = useRef<(() => void) | null>(null);
@@ -63,6 +66,7 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
     }
     setClient(null);
     setIsSyncing(false);
+    setIsCryptoReady(false);
     setDisplayName(null);
   }, []);
 
@@ -75,6 +79,15 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
       setClient(nextClient);
       setSession(nextSession);
       setIsSyncing(true);
+      setIsCryptoReady(false);
+
+      try {
+        await initMatrixCrypto(nextClient);
+        setIsCryptoReady(true);
+      } catch (error) {
+        console.error("Failed to initialize Matrix E2E crypto", error);
+        throw error;
+      }
 
       const onSync = (state: SyncState) => {
         if (state === SyncState.Prepared || state === SyncState.Syncing) {
@@ -149,6 +162,7 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(session && client),
       isReady,
       isSyncing,
+      isCryptoReady,
       userId: session?.userId ?? null,
       displayName,
       login,
@@ -160,6 +174,7 @@ export function MatrixProvider({ children }: { children: ReactNode }) {
       session,
       isReady,
       isSyncing,
+      isCryptoReady,
       displayName,
       login,
       completeLogin,

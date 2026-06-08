@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  MatrixEventEvent,
   type MatrixEvent,
   RoomEvent,
   RoomStateEvent,
@@ -15,6 +16,7 @@ import {
   getMessageBody,
   getQuotedReply,
   getThreadReplyCount,
+  isDecryptingMessage,
 } from "@/lib/matrix/messages";
 import { MessageAvatar } from "./MessageAvatar";
 import { QuotedMessageBlock } from "./QuotedMessageBlock";
@@ -72,12 +74,18 @@ export function MessageList({
     }
 
     const onTimeline = (
-      _event: MatrixEvent,
+      event: MatrixEvent,
       timelineRoom: Room | undefined,
       toStartOfTimeline: boolean | undefined,
     ) => {
       if (timelineRoom?.roomId !== room.roomId) {
         return;
+      }
+
+      if (event.isEncrypted() && !event.getClearContent()) {
+        event.once(MatrixEventEvent.Decrypted, () => {
+          refreshMessages();
+        });
       }
 
       if (toStartOfTimeline) {
@@ -145,6 +153,17 @@ export function MessageList({
       {events.map((event) => {
         const body = getMessageBody(event);
         if (!body) {
+          if (isDecryptingMessage(event)) {
+            return (
+              <div
+                key={eventKey(event)}
+                className="text-center text-xs"
+                style={{ color: "var(--chat-message-meta)" }}
+              >
+                メッセージを復号しています…
+              </div>
+            );
+          }
           return null;
         }
 

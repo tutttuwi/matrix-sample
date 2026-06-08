@@ -13,19 +13,51 @@ export type QuotedMessage = {
   body: string;
 };
 
-export function isTextMessage(event: MatrixEvent): boolean {
-  if (event.getType() !== EventType.RoomMessage) {
-    return false;
+function getTextMessageContent(
+  event: MatrixEvent,
+): { msgtype: string; body: string } | null {
+  if (event.isRedacted()) {
+    return null;
   }
-  const content = event.getContent();
-  return content.msgtype === MsgType.Text && typeof content.body === "string";
+
+  let content: Record<string, unknown> | null = null;
+
+  if (event.getType() === EventType.RoomMessage) {
+    content = event.getContent();
+  } else if (event.isEncrypted()) {
+    const clearContent = event.getClearContent();
+    if (clearContent) {
+      content = clearContent;
+    } else if (event.isDecryptionFailure()) {
+      return {
+        msgtype: MsgType.Text,
+        body: "（メッセージを復号できませんでした）",
+      };
+    } else {
+      return null;
+    }
+  }
+
+  if (
+    content?.msgtype === MsgType.Text &&
+    typeof content.body === "string"
+  ) {
+    return { msgtype: MsgType.Text, body: content.body };
+  }
+
+  return null;
+}
+
+export function isTextMessage(event: MatrixEvent): boolean {
+  return getTextMessageContent(event) !== null;
+}
+
+export function isDecryptingMessage(event: MatrixEvent): boolean {
+  return event.isEncrypted() && !event.getClearContent() && !event.isDecryptionFailure();
 }
 
 export function getMessageBody(event: MatrixEvent): string | null {
-  if (!isTextMessage(event)) {
-    return null;
-  }
-  return event.getContent().body as string;
+  return getTextMessageContent(event)?.body ?? null;
 }
 
 export function isThreadReply(event: MatrixEvent): boolean {

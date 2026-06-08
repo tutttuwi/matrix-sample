@@ -4,7 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -25,12 +25,18 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() =>
-    resolveTheme(loadStoredTheme()),
-  );
+function getInitialTheme(): Theme {
+  const resolved = resolveTheme(loadStoredTheme());
+  if (typeof document !== "undefined") {
+    applyTheme(resolved);
+  }
+  return resolved;
+}
 
-  useEffect(() => {
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setThemeState] = useState<Theme>(getInitialTheme);
+
+  useLayoutEffect(() => {
     applyTheme(theme);
     saveTheme(theme);
   }, [theme]);

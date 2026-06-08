@@ -197,7 +197,21 @@ export function ChatPanel({
       >
         <div className="flex items-center justify-between border-b border-ui-border px-4 py-3">
           <div>
-            <h2 className="text-sm font-semibold text-ui-text">{roomName}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-ui-text">{roomName}</h2>
+              {room?.hasEncryptionStateEvent() ? (
+                <span
+                  className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                  style={{
+                    backgroundColor: "var(--chat-message-other-bg)",
+                    color: "var(--chat-message-meta)",
+                  }}
+                  title="このルームのメッセージは E2E 暗号化されています"
+                >
+                  E2E
+                </span>
+              ) : null}
+            </div>
             {room ? (
               <p className="text-xs text-ui-text-secondary">{room.roomId}</p>
             ) : (
