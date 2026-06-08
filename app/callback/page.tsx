@@ -46,7 +46,7 @@ function CallbackHandler() {
         <button
           type="button"
           onClick={() => router.replace("/")}
-          className="rounded-md border border-zinc-300 px-4 py-2 text-sm"
+          className="rounded-md border border-ui-border px-4 py-2 text-sm text-ui-text"
         >
           トップへ戻る
         </button>
@@ -55,7 +55,7 @@ function CallbackHandler() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+    <div className="flex flex-1 items-center justify-center text-sm text-ui-text-secondary">
       ログインを完了しています...
     </div>
   );
@@ -65,7 +65,7 @@ export default function CallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+        <div className="flex flex-1 items-center justify-center text-sm text-ui-text-secondary">
           読み込み中...
         </div>
       }

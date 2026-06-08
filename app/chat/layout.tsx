@@ -21,7 +21,7 @@ export default function ChatLayout({
 
   if (!isReady || !isAuthenticated) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+      <div className="flex flex-1 items-center justify-center text-sm text-ui-text-secondary">
         {isSyncing ? "同期中..." : "読み込み中..."}
       </div>
     );
@@ -29,10 +29,12 @@ export default function ChatLayout({
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-6 py-4">
+      <header className="flex items-center justify-between border-b border-ui-border bg-ui-surface px-6 py-4">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-900">Matrix Chat</h1>
-          <p className="text-xs text-zinc-500">ルーム一覧から会話を開始できます</p>
+          <h1 className="text-lg font-semibold text-ui-text">Matrix Chat</h1>
+          <p className="text-xs text-ui-text-secondary">
+            ルーム一覧から会話を開始できます
+          </p>
         </div>
         <UserMenu />
       </header>

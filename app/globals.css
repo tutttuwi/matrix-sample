@@ -1,22 +1,75 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="light"] {
   --background: #ffffff;
   --foreground: #171717;
+  --chat-surface: #ffffff;
+  --chat-sidebar: #f4f4f5;
+  --chat-message-self-bg: #2563eb;
+  --chat-message-self-text: #ffffff;
+  --chat-message-other-bg: #f4f4f5;
+  --chat-message-other-text: #18181b;
+  --chat-message-meta: #71717a;
+  --chat-message-sender: #18181b;
+  --ui-surface: #ffffff;
+  --ui-border: #e4e4e7;
+  --ui-text: #18181b;
+  --ui-text-secondary: #71717a;
+  --ui-muted: #a1a1aa;
+  --ui-hover: #f4f4f5;
+  --ui-selected: #ffffff;
+  --ui-primary: #18181b;
+  --ui-primary-text: #ffffff;
+  --ui-input-bg: #ffffff;
+  --ui-input-border: #d4d4d8;
+  --ui-overlay: rgba(0, 0, 0, 0.4);
+  --ui-disabled-bg: #fafafa;
+}
+
+[data-theme="dark"] {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --chat-surface: #18181b;
+  --chat-sidebar: #09090b;
+  --chat-message-self-bg: #3b82f6;
+  --chat-message-self-text: #ffffff;
+  --chat-message-other-bg: #27272a;
+  --chat-message-other-text: #fafafa;
+  --chat-message-meta: #a1a1aa;
+  --chat-message-sender: #fafafa;
+  --ui-surface: #18181b;
+  --ui-border: #3f3f46;
+  --ui-text: #fafafa;
+  --ui-text-secondary: #a1a1aa;
+  --ui-muted: #71717a;
+  --ui-hover: #27272a;
+  --ui-selected: #27272a;
+  --ui-primary: #fafafa;
+  --ui-primary-text: #18181b;
+  --ui-input-bg: #27272a;
+  --ui-input-border: #52525b;
+  --ui-overlay: rgba(0, 0, 0, 0.6);
+  --ui-disabled-bg: #27272a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-ui-surface: var(--ui-surface);
+  --color-ui-border: var(--ui-border);
+  --color-ui-text: var(--ui-text);
+  --color-ui-text-secondary: var(--ui-text-secondary);
+  --color-ui-muted: var(--ui-muted);
+  --color-ui-hover: var(--ui-hover);
+  --color-ui-selected: var(--ui-selected);
+  --color-ui-primary: var(--ui-primary);
+  --color-ui-primary-text: var(--ui-primary-text);
+  --color-ui-input-bg: var(--ui-input-bg);
+  --color-ui-input-border: var(--ui-input-border);
+  --color-ui-disabled-bg: var(--ui-disabled-bg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {

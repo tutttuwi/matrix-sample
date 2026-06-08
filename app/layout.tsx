@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import { MatrixProvider } from "@/contexts/MatrixProvider";
+import { ThemeProvider } from "@/contexts/ThemeProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,6 +20,18 @@ export const metadata: Metadata = {
   description: "Next.js + matrix-js-sdk + Synapse + Keycloak sample chat app",
 };
 
+const themeInitScript = `
+(function () {
+  try {
+    var stored = localStorage.getItem("matrix-sample-theme");
+    var theme = stored === "dark" || stored === "light"
+      ? stored
+      : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -25,11 +39,17 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="ja"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
-        <MatrixProvider>{children}</MatrixProvider>
+        <Script id="theme-init" strategy="beforeInteractive">
+          {themeInitScript}
+        </Script>
+        <ThemeProvider>
+          <MatrixProvider>{children}</MatrixProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

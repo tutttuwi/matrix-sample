@@ -25,7 +25,7 @@ export function LoginButton() {
         type="button"
         onClick={handleLogin}
         disabled={isLoading}
-        className="rounded-lg bg-zinc-900 px-6 py-3 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="rounded-lg bg-ui-primary px-6 py-3 text-sm font-medium text-ui-primary-text transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isLoading ? "リダイレクト中..." : "Keycloak でログイン"}
       </button>

@@ -5,11 +5,16 @@ import {
   EventType,
   type MatrixEvent,
   RoomEvent,
+  RoomStateEvent,
   type Room,
 } from "matrix-js-sdk";
+import { useMatrix } from "@/contexts/MatrixProvider";
+import { getSenderDisplayInfo } from "@/lib/matrix/member";
+import { MessageAvatar } from "./MessageAvatar";
 
 type MessageListProps = {
   room: Room | null;
+  currentUserId: string | null;
 };
 
 function formatTime(timestamp: number): string {
@@ -41,7 +46,8 @@ function eventKey(event: MatrixEvent): string {
   return event.getId() ?? event.getTxnId() ?? `${event.getSender()}-${event.getTs()}`;
 }
 
-export function MessageList({ room }: MessageListProps) {
+export function MessageList({ room, currentUserId }: MessageListProps) {
+  const { displayName } = useMatrix();
   const [events, setEvents] = useState<MatrixEvent[]>(() =>
     room ? collectMessages(room) : [],
   );
@@ -69,8 +75,6 @@ export function MessageList({ room }: MessageListProps) {
         return;
       }
 
-      // 新着メッセージは末尾追加 (toStartOfTimeline === false)。
-      // 過去ログ取得は先頭追加なので、その都度タイムライン全体を再読み込みする。
       if (toStartOfTimeline) {
         refreshMessages();
         return;
@@ -79,14 +83,20 @@ export function MessageList({ room }: MessageListProps) {
       refreshMessages();
     };
 
+    const onMemberUpdate = () => {
+      refreshMessages();
+    };
+
     room.on(RoomEvent.Timeline, onTimeline);
     room.on(RoomEvent.LocalEchoUpdated, refreshMessages);
     room.on(RoomEvent.Redaction, refreshMessages);
+    room.on(RoomStateEvent.Members, onMemberUpdate);
 
     return () => {
       room.removeListener(RoomEvent.Timeline, onTimeline);
       room.removeListener(RoomEvent.LocalEchoUpdated, refreshMessages);
       room.removeListener(RoomEvent.Redaction, refreshMessages);
+      room.removeListener(RoomStateEvent.Members, onMemberUpdate);
     };
   }, [room, refreshMessages]);
 
@@ -96,7 +106,10 @@ export function MessageList({ room }: MessageListProps) {
 
   if (!room) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+      <div
+        className="flex flex-1 items-center justify-center text-sm"
+        style={{ color: "var(--chat-message-meta)" }}
+      >
         ルームを選択してください
       </div>
     );
@@ -104,14 +117,17 @@ export function MessageList({ room }: MessageListProps) {
 
   if (events.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
+      <div
+        className="flex flex-1 items-center justify-center text-sm"
+        style={{ color: "var(--chat-message-meta)" }}
+      >
         まだメッセージがありません
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+    <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
       {events.map((event) => {
         const body = getMessageBody(event);
         if (!body) {
@@ -119,17 +135,62 @@ export function MessageList({ room }: MessageListProps) {
         }
 
         const sender = event.getSender() ?? "unknown";
-        const senderName = sender.split(":")[0].replace("@", "");
+        const isSelf = currentUserId !== null && sender === currentUserId;
+        const senderInfo = getSenderDisplayInfo(room, sender, {
+          fallbackDisplayName: displayName,
+        });
 
         return (
-          <div key={eventKey(event)} className="flex flex-col">
-            <div className="flex items-baseline gap-2">
-              <span className="text-sm font-medium text-zinc-900">{senderName}</span>
-              <span className="text-xs text-zinc-400">
-                {formatTime(event.getTs())}
-              </span>
+          <div
+            key={eventKey(event)}
+            className={`flex gap-2 ${isSelf ? "flex-row-reverse" : "flex-row"}`}
+          >
+            <MessageAvatar
+              name={senderInfo.name}
+              avatarUrl={senderInfo.avatarUrl}
+            />
+            <div
+              className={`flex min-w-0 max-w-[75%] flex-col ${
+                isSelf ? "items-end" : "items-start"
+              }`}
+            >
+              <div
+                className={`mb-1 flex items-center gap-2 ${
+                  isSelf ? "flex-row-reverse" : "flex-row"
+                }`}
+              >
+                <span className="text-xs font-semibold text-ui-text">
+                  {senderInfo.name}
+                </span>
+                <span
+                  className="text-[10px]"
+                  style={{ color: "var(--chat-message-meta)" }}
+                >
+                  {formatTime(event.getTs())}
+                </span>
+              </div>
+              <div
+                className={`rounded-2xl px-4 py-2 ${
+                  isSelf ? "rounded-br-md" : "rounded-bl-md"
+                }`}
+                style={{
+                  backgroundColor: isSelf
+                    ? "var(--chat-message-self-bg)"
+                    : "var(--chat-message-other-bg)",
+                }}
+              >
+                <p
+                  className="whitespace-pre-wrap text-sm leading-relaxed"
+                  style={{
+                    color: isSelf
+                      ? "var(--chat-message-self-text)"
+                      : "var(--chat-message-other-text)",
+                  }}
+                >
+                  {body}
+                </p>
+              </div>
             </div>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-700">{body}</p>
           </div>
         );
       })}

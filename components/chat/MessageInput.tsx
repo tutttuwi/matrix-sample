@@ -36,7 +36,7 @@ export function MessageInput({ room }: MessageInputProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="border-t border-zinc-200 bg-white p-4"
+      className="border-t border-ui-border bg-ui-surface p-4"
     >
       <div className="flex gap-2">
         <input
@@ -45,12 +45,12 @@ export function MessageInput({ room }: MessageInputProps) {
           onChange={(event) => setMessage(event.target.value)}
           placeholder={room ? "メッセージを入力..." : "ルームを選択してください"}
           disabled={!room || isSending}
-          className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500 disabled:bg-zinc-50"
+          className="flex-1 rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary disabled:bg-ui-disabled-bg"
         />
         <button
           type="submit"
           disabled={!room || !message.trim() || isSending}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-lg bg-ui-primary px-4 py-2 text-sm font-medium text-ui-primary-text transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           送信
         </button>

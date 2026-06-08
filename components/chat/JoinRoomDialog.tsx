@@ -48,10 +48,13 @@ export function JoinRoomDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-zinc-900">ルームに参加</h2>
-        <p className="mt-1 text-xs text-zinc-500">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ backgroundColor: "var(--ui-overlay)" }}
+    >
+      <div className="w-full max-w-md rounded-xl bg-ui-surface p-6 shadow-lg">
+        <h2 className="text-lg font-semibold text-ui-text">ルームに参加</h2>
+        <p className="mt-1 text-xs text-ui-text-secondary">
           Room ID（!xxx:localhost）または alias（#xxx:localhost）を入力
         </p>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -60,21 +63,21 @@ export function JoinRoomDialog({
             value={roomIdOrAlias}
             onChange={(event) => setRoomIdOrAlias(event.target.value)}
             placeholder="!abc:localhost"
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+            className="w-full rounded-lg border border-ui-input-border bg-ui-input-bg px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-text-secondary"
           />
           {error ? <p className="text-xs text-red-600">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-zinc-300 px-4 py-2 text-sm"
+              className="rounded-md border border-ui-border px-4 py-2 text-sm text-ui-text"
             >
               キャンセル
             </button>
             <button
               type="submit"
               disabled={!roomIdOrAlias.trim() || isJoining}
-              className="rounded-md bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-60"
+              className="rounded-md bg-ui-primary px-4 py-2 text-sm text-ui-primary-text disabled:opacity-60"
             >
               {isJoining ? "参加中..." : "参加"}
             </button>
