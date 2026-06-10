@@ -71,7 +71,7 @@ services:
       start_period: 40s
 
   synapse:
-    image: matrixdotorg/synapse:latest
+    image: matrixdotorg/synapse:v1.98.0
     container_name: matrix-synapse
     restart: unless-stopped
     environment:
